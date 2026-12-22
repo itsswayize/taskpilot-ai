@@ -292,6 +292,26 @@ The relational model includes:
 
 Tasks remain accessible after their original note is deleted. Deleting a project unassigns its notes and tasks but preserves those records. Completed tasks remain stored and can be reopened. The local database file is ignored by Git; keep a backup if you need to preserve local data.
 
+## Manual Note-Processing Acceptance Checks
+
+The three note samples are in [tests/sample_notes.json](./tests/sample_notes.json). To check real Gemini behavior, start TaskPilot, configure a valid Gemini API key, then create each sample in **Smart Notes** using the note date **22 December 2026**. Review the generated summary and tasks against the original text; do not pass a sample just because processing returned successfully.
+
+| Sample | Expected behavior |
+|---|---|
+| **Project meeting** | Create one “Send the launch brief” task for Thandi due **25 December 2026**; the repeated mention must not create a duplicate. Create “Confirm the staging environment” for Marcus due **23 December 2026** (“before Thursday”). Do not create a task for mockups that were already published. |
+| **Study planning** | Create “Reserve a study room” and “Create chapter 4 flashcards”. Leave both owners and due dates unassigned because the note supplies none. Do not turn the tentative practice-questions discussion into a dated commitment. |
+| **Voice transcript** | Keep one “Call the supplier” task despite the repeated instruction, with owner and due date unassigned. Do not invent a date from “sometime soon” or treat the tentative follow-up/report remarks as confirmed assignments. |
+
+For each sample, also confirm the saved note and tasks appear in **Smart Notes** and **My Tasks**. Edit or complete a task, then verify the changed state is reflected in the dashboard and Daily Focus. Restart the backend and check that the note and task data remain saved.
+
+These are expected results for manual checks against the live model, not claims that Gemini has produced them. The automated tests below mock Gemini, so they verify the API/persistence behavior and expected scenario handling but cannot guarantee the external model will extract every item correctly.
+
+### Input and failure checks
+
+- Submit a blank note and confirm validation prevents it from being processed or saved.
+- Simulate an unavailable/failed Gemini request and confirm the UI shows an error and does not save a success-shaped empty note.
+- Try a project that no longer exists and confirm the API rejects it rather than assigning the note to a different project.
+
 ## Run Tests
 
 Run the backend tests from the project root:
@@ -308,17 +328,15 @@ python -m pytest -q
 
 The test suite uses a temporary SQLite database and mocks the Gemini analysis function. It covers:
 
-1. A structured project-meeting scenario with owners and deadlines.
-2. Study notes where owner and deadline information is missing.
-3. A repetitive, ambiguous voice-note transcript.
-4. Duplicate action suppression.
-5. Task completion, reopening, editing, and deletion.
-6. Project creation, rename, duplicate names, and deletion behavior.
-7. Input validation, missing resources, and invalid project references.
-8. Dashboard counts for overdue, due-today, and upcoming tasks.
-9. Task persistence after deleting the source note or associated project.
-10. Gemini prompt guidance and response parsing for first-person task ownership.
-11. Empty Gemini response handling.
+1. All three repository note samples: expected owners and relative deadlines for the structured meeting, missing owners/deadlines in study planning, and unassigned/duplicate actions in the messy voice transcript.
+2. Duplicate action suppression and persistence of the extracted result.
+3. Task completion, reopening, editing, and deletion.
+4. Project creation, rename, duplicate names, and deletion behavior.
+5. Input validation, missing resources, and invalid project references.
+6. Dashboard counts for overdue, due-today, and upcoming tasks.
+7. Task persistence after deleting the source note or associated project.
+8. Gemini prompt guidance and response parsing for first-person task ownership.
+9. Empty Gemini response handling.
 
 Passing mocked tests verifies application behavior under the supplied test responses; it does not verify a live Gemini API call or guarantee that the model will interpret every note correctly.
 

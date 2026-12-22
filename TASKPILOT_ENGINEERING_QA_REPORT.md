@@ -74,12 +74,12 @@ The visual redesign did not replace the FastAPI architecture, API contracts, dat
 
 ### Automated checks
 
-- `.venv\Scripts\python.exe -m pytest -q`: **11 passed, 26 deprecation warnings**.
+- `.venv\Scripts\python.exe -m pytest -q`: **11 passed, 28 deprecation warnings**.
 - `node --check static/js/app.js`: **passed**.
 - Application startup smoke test: `/api/health` returned `ok`; `/` returned HTTP 200 and the TaskPilot AI page.
 - Pylance diagnostics for `app/routes.py` and `app/gemini_service.py`: **no reported errors after the fixes**.
 
-The test suite includes mocked note-analysis scenarios and backend coverage for task persistence and status changes, project operations, input validation, missing resources, dashboard date buckets, first-person ownership instructions, and empty model responses.
+The test suite includes mocked note-analysis scenarios; the three repository samples assert expected task titles, owners, and dates. It also covers task persistence and status changes, project operations, input validation, missing resources, dashboard date buckets, first-person ownership instructions, and empty model responses.
 
 ### Interactive browser checks
 

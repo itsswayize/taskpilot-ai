@@ -47,7 +47,7 @@ def process_payload(title):
 
 
 @pytest.mark.parametrize(
-    ("title", "analysis"),
+    ("title", "analysis", "expected_tasks"),
     [
         (
             "Project meeting",
@@ -59,7 +59,7 @@ def process_payload(title):
                         "title": "Send the launch brief",
                         "description": "Share it with the launch team.",
                         "owner": "Thandi",
-                        "due_date": date(2026, 12, 24),
+                        "due_date": date(2026, 12, 25),
                         "priority": "high",
                         "status": "pending",
                         "project": "Website Launch",
@@ -68,23 +68,45 @@ def process_payload(title):
                         "title": "Send the launch brief",
                         "description": "Repeat mention in the transcript.",
                         "owner": "Thandi",
-                        "due_date": date(2026, 12, 24),
+                        "due_date": date(2026, 12, 25),
                         "priority": "high",
+                        "status": "pending",
+                        "project": "Website Launch",
+                    },
+                    {
+                        "title": "Confirm the staging environment",
+                        "description": "Check the staging environment before Thursday.",
+                        "owner": "Marcus",
+                        "due_date": date(2026, 12, 23),
+                        "priority": "medium",
                         "status": "pending",
                         "project": "Website Launch",
                     },
                 ],
             },
+            [
+                {"title": "Send the launch brief", "owner": "Thandi", "due_date": "2026-12-25"},
+                {"title": "Confirm the staging environment", "owner": "Marcus", "due_date": "2026-12-23"},
+            ],
         ),
         (
             "Study planning",
             {
                 "summary": "Study blocks were planned for the week.",
-                "key_points": ["Some deadlines remain unclear."],
+                "key_points": ["No owners or deadlines were assigned."],
                 "action_items": [
                     {
-                        "title": "Review chapter 4",
-                        "description": "Complete the chapter review.",
+                        "title": "Reserve a study room",
+                        "description": None,
+                        "owner": None,
+                        "due_date": None,
+                        "priority": "medium",
+                        "status": "pending",
+                        "project": None,
+                    },
+                    {
+                        "title": "Create chapter 4 flashcards",
+                        "description": None,
                         "owner": None,
                         "due_date": None,
                         "priority": "medium",
@@ -93,6 +115,10 @@ def process_payload(title):
                     }
                 ],
             },
+            [
+                {"title": "Reserve a study room", "owner": None, "due_date": None},
+                {"title": "Create chapter 4 flashcards", "owner": None, "due_date": None},
+            ],
         ),
         (
             "Voice transcript",
@@ -111,10 +137,11 @@ def process_payload(title):
                     }
                 ],
             },
+            [{"title": "Call the supplier", "owner": None, "due_date": None}],
         ),
     ],
 )
-def test_three_sample_note_scenarios(client, monkeypatch, title, analysis):
+def test_three_sample_note_scenarios(client, monkeypatch, title, analysis, expected_tasks):
     samples = json.loads((Path(__file__).parent / "sample_notes.json").read_text())
     sample = next(item for item in samples if item["title"] == title)
     payload = process_payload(title)
@@ -125,9 +152,10 @@ def test_three_sample_note_scenarios(client, monkeypatch, title, analysis):
     note = response.json()
     assert note["summary"]
     assert isinstance(note["tasks"], list)
-    if title == "Project meeting":
-        assert len(note["tasks"]) == 1
-        assert note["tasks"][0]["owner"] == "Thandi"
+    assert [
+        {key: task[key] for key in ("title", "owner", "due_date")}
+        for task in note["tasks"]
+    ] == expected_tasks
 
 
 def test_gemini_prompt_preserves_first_person_task_owner(monkeypatch):
