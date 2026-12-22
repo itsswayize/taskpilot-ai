@@ -78,7 +78,7 @@ class TaskUpdate(BaseModel):
 
 class NoteCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
-    content: str = Field(min_length=1)
+    content: str = Field(min_length=1, max_length=20000)
     note_date: date
     project_id: int | None = None
 
@@ -88,6 +88,18 @@ class NoteCreate(BaseModel):
         value = value.strip()
         if not value:
             raise ValueError("Text fields cannot be blank.")
+        return value
+
+
+class AskRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+
+    @field_validator("question")
+    @classmethod
+    def question_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Question cannot be blank.")
         return value
 
 

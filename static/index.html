@@ -22,6 +22,7 @@
         <button class="nav-item" data-view="tasks" type="button">My Tasks</button>
         <button class="nav-item" data-view="projects" type="button">Projects</button>
         <button class="nav-item" data-view="focus" type="button">Daily Focus</button>
+        <button class="nav-item" data-view="ask" type="button">Ask</button>
       </nav>
       <div class="header-actions">
         <label class="global-search">
@@ -90,13 +91,29 @@
                 <label>Note date<input id="noteDate" type="date" required></label>
                 <label>Project<select id="noteProject"><option value="">No project</option></select></label>
               </div>
-              <label>Unstructured notes<textarea id="noteContent" required rows="15" placeholder="Paste meeting notes, a voice transcript or study notes..."></textarea><span class="field-hint">AI suggestions are a starting point. Review extracted tasks before relying on them.</span></label>
+              <label>Unstructured notes<textarea id="noteContent" required maxlength="20000" rows="15" placeholder="Paste meeting notes, a voice transcript or study notes..."></textarea><span class="field-hint">Up to 20,000 characters. AI suggestions are a starting point; review extracted tasks before relying on them.</span></label>
               <button class="primary-button wide" id="processButton" type="submit"><span class="button-label">Process with Gemini</span><span class="button-spinner" aria-hidden="true"></span></button>
             </form>
           </article>
           <article class="results-panel">
             <div class="section-heading"><div><p class="eyebrow">AI REVIEW</p><h2 id="resultTitle">Your processed note</h2></div></div>
             <div id="noteResult" class="empty-state">Submit notes to generate a summary and extract action items.</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="askView">
+        <div class="notes-layout ask-layout">
+          <article class="note-form-panel">
+            <div class="section-heading"><div><p class="eyebrow">ASK YOUR NOTES</p><h2>Find an answer across your notes</h2><p class="section-copy">Answers are based only on notes saved in this workspace.</p></div></div>
+            <form id="askForm">
+              <label for="askQuestion">Your question<textarea id="askQuestion" required maxlength="500" rows="5" placeholder="e.g. Who is handling the launch graphics?"></textarea><span class="field-hint">Up to 500 characters. The answer will cite supporting notes.</span></label>
+              <button class="primary-button wide" id="askButton" type="submit">Ask your notes</button>
+            </form>
+          </article>
+          <article class="results-panel">
+            <div class="section-heading"><div><p class="eyebrow">ANSWER</p><h2>From your saved notes</h2></div></div>
+            <div id="askResult" class="empty-state">Ask a question to search across your saved notes.</div>
           </article>
         </div>
       </section>

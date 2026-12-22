@@ -8,19 +8,28 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.gemini_service import (
     GeminiConfigurationError,
+    GeminiKeyRejectedError,
+    GeminiRateLimitError,
     GeminiResponseError,
+    GeminiServiceUnavailableError,
     analyze_notes,
+    answer_question,
 )
 from app.models import Note, Project, Task, TaskPriority, TaskStatus
 from app.schemas import (
     NoteCreate,
     NoteOut,
+    AskRequest,
     ProjectCreate,
     ProjectUpdate,
     TaskUpdate,
 )
 
 router = APIRouter()
+
+
+def _escape_like(value: str) -> str:
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def note_dict(note: Note) -> dict:
@@ -72,6 +81,22 @@ def task_due_date_sort_key(task: Task) -> tuple[bool, date]:
     return task.due_date is None, task.due_date or date.max
 
 
+def _gemini_http_exception(error: Exception) -> HTTPException:
+    if isinstance(error, GeminiConfigurationError):
+        return HTTPException(status_code=503, detail=str(error))
+    if isinstance(error, GeminiKeyRejectedError):
+        return HTTPException(status_code=502, detail="Gemini API key rejected.")
+    if isinstance(error, GeminiRateLimitError):
+        return HTTPException(
+            status_code=429,
+            detail="Gemini rate limit exceeded.",
+            headers={"Retry-After": error.retry_after or "1"},
+        )
+    if isinstance(error, GeminiServiceUnavailableError):
+        return HTTPException(status_code=503, detail=str(error))
+    return HTTPException(status_code=502, detail=str(error))
+
+
 @router.get("/health")
 def health():
     return {"status": "ok"}
@@ -95,7 +120,9 @@ def list_projects(db: Session = Depends(get_db)):
 
 @router.post("/projects", status_code=status.HTTP_201_CREATED)
 def create_project(payload: ProjectCreate, db: Session = Depends(get_db)):
-    existing = db.query(Project).filter(Project.name.ilike(payload.name.strip())).first()
+    existing = db.query(Project).filter(
+        Project.name.ilike(_escape_like(payload.name.strip()), escape="\\")
+    ).first()
     if existing:
         raise HTTPException(status_code=409, detail="A project with that name already exists.")
     project = Project(name=payload.name.strip())
@@ -151,10 +178,14 @@ def process_note(payload: NoteCreate, db: Session = Depends(get_db)):
 
     try:
         analysis = analyze_notes(payload.content.strip(), payload.note_date)
-    except GeminiConfigurationError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except GeminiResponseError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except (
+        GeminiConfigurationError,
+        GeminiKeyRejectedError,
+        GeminiRateLimitError,
+        GeminiServiceUnavailableError,
+        GeminiResponseError,
+    ) as exc:
+        raise _gemini_http_exception(exc) from exc
 
     note = Note(
         title=payload.title.strip(),
@@ -178,7 +209,9 @@ def process_note(payload: NoteCreate, db: Session = Depends(get_db)):
         item_project = item.get("project")
         if project_id is None and item_project:
             project_name = item_project.strip()
-            project = db.query(Project).filter(Project.name.ilike(project_name)).first()
+            project = db.query(Project).filter(
+                Project.name.ilike(_escape_like(project_name), escape="\\")
+            ).first()
             if project is None:
                 project = Project(name=project_name)
                 db.add(project)
@@ -230,6 +263,49 @@ def delete_note(note_id: int, db: Session = Depends(get_db)):
     return None
 
 
+@router.post("/ask")
+def ask_notes(payload: AskRequest, db: Session = Depends(get_db)):
+    notes = db.query(Note).order_by(Note.created_at.desc()).all()
+    note_context = [
+        {
+            "id": note.id,
+            "title": note.title,
+            "note_date": note.note_date.isoformat(),
+            "content": note.content,
+            "summary": note.summary,
+        }
+        for note in notes
+    ]
+    try:
+        result = answer_question(payload.question, note_context)
+    except (
+        GeminiConfigurationError,
+        GeminiKeyRejectedError,
+        GeminiRateLimitError,
+        GeminiServiceUnavailableError,
+        GeminiResponseError,
+    ) as exc:
+        raise _gemini_http_exception(exc) from exc
+
+    notes_by_id = {note.id: note for note in notes}
+    cited_note_ids = list(dict.fromkeys(
+        note_id for note_id in result["cited_note_ids"] if note_id in notes_by_id
+    ))
+    return {
+        "answer": result["answer"],
+        "cited_note_ids": cited_note_ids,
+        "cited_notes": [
+            {
+                "id": note_id,
+                "title": notes_by_id[note_id].title,
+                "note_date": notes_by_id[note_id].note_date,
+                "summary": notes_by_id[note_id].summary,
+            }
+            for note_id in cited_note_ids
+        ],
+    }
+
+
 @router.get("/tasks")
 def list_tasks(
     status_filter: str | None = Query(default=None, alias="status"),
@@ -246,8 +322,14 @@ def list_tasks(
     if project_id is not None:
         query = query.filter(Task.project_id == project_id)
     if search:
-        term = f"%{search.strip()}%"
-        query = query.filter(or_(Task.title.ilike(term), Task.description.ilike(term), Task.owner.ilike(term)))
+        term = f"%{_escape_like(search.strip())}%"
+        query = query.filter(
+            or_(
+                Task.title.ilike(term, escape="\\"),
+                Task.description.ilike(term, escape="\\"),
+                Task.owner.ilike(term, escape="\\"),
+            )
+        )
     tasks = query.order_by(Task.created_at.desc()).all()
     return [task_dict(task) for task in tasks]
 
@@ -270,6 +352,8 @@ def update_task(task_id: int, payload: TaskUpdate, db: Session = Depends(get_db)
 
     changes = payload.model_dump(exclude_unset=True)
     for field, value in changes.items():
+        if field in {"title", "priority", "status"} and value is None:
+            continue
         if field == "priority" and value is not None:
             value = TaskPriority(value)
         elif field == "status" and value is not None:

@@ -112,6 +112,9 @@ input:focus, textarea:focus, select:focus { border-color: #7f9aa7; box-shadow: 0
 
 /* Notes */
 .notes-layout { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); align-items: start; gap: clamp(30px, 5vw, 66px); }
+.ask-layout .note-form-panel textarea { min-height: 150px; }
+.ask-answer { margin: 0; color: var(--ink-soft); font-size: 15px; line-height: 1.75; white-space: pre-wrap; }
+.ask-citations { margin-top: 24px; }
 .note-form-panel, .results-panel { min-width: 0; }
 .note-form-panel form { margin-top: 23px; }
 .note-form-panel textarea { min-height: 310px; }
@@ -221,7 +224,7 @@ dialog::backdrop { background: rgb(29 38 44 / 40%); backdrop-filter: blur(2px); 
   .menu-icon::before { position: absolute; top: -5px; }
   .menu-icon::after { position: absolute; top: 5px; }
   .nav-list { position: absolute; top: 67px; right: 0; left: 0; display: none; align-items: stretch; padding: 7px 20px 14px; border-bottom: 1px solid var(--line); background: #fff; box-shadow: 0 10px 18px rgb(26 39 48 / 7%); }
-  .site-header.menu-open .nav-list { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .site-header.menu-open .nav-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .nav-item { min-height: 42px; border-radius: 5px; font-size: 11px; }
   .nav-item.active::after { right: 10px; left: 10px; }
   .header-actions { margin-left: auto; }

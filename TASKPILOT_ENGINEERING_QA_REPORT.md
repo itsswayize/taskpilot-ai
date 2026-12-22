@@ -9,9 +9,9 @@
 
 TaskPilot AI is a local productivity web application built with FastAPI, SQLite/SQLAlchemy, Pydantic, Google Gemini integration, and a vanilla HTML/CSS/JavaScript frontend. The existing architecture and API contracts were retained while the frontend was redesigned from a dark, fixed sidebar layout to a responsive browser-based workspace. Follow-up fixes addressed first-person task ownership and two Pylance type errors.
 
-The current backend regression suite passed: **11 tests**. Interactive browser checks exercised navigation, task operations, dashboard refresh, search, note review, and project workflows. The local app also started successfully and served the homepage and health endpoint.
+The current backend regression suite passed: **29 tests**. The app was exercised with one live Gemini request for each of the four repository samples and with a separate synthetic note for the Ask workflow. Interactive browser checks exercised navigation, task operations, dashboard refresh, search, note review, project workflows, and Ask citations.
 
-**Important verification boundary:** no live Gemini API request was made during the final verification. Note-processing tests use controlled mock analysis, and an already-persisted processed note was rendered and reviewed in the browser. Microsoft Edge was not tested.
+**Important verification boundary:** live model behavior was observed only once per sample; the live outputs and misses are recorded in the README. Automated tests mock Gemini and verify application behavior, not repeatable provider quality. Microsoft Edge was not tested.
 
 ## Application Capabilities
 
@@ -27,6 +27,7 @@ The existing application provides:
 - A project-detail **Add note** action that opens Smart Notes with that project selected.
 - Dashboard statistics, recent notes, priorities, and upcoming deadlines.
 - Daily Focus sections for overdue, due-today, high-priority, and upcoming tasks.
+- Cross-note Ask with grounded answers and clickable citations to saved notes.
 - Note deletion that preserves its tasks; project deletion that preserves notes and tasks without their project reference.
 
 ## Work Completed
@@ -55,7 +56,9 @@ The existing application provides:
 ### AI extraction and typing fixes
 
 - Updated Gemini prompt instructions so explicit first-person commitments are assigned to the named speaker or to `Me` when the speaker is unnamed. Unclear or tentative responsibilities remain unassigned.
-- Added regression coverage for first-person ownership and for an empty Gemini response. These tests use mocked responses and do not establish live model behavior.
+- Added four note samples, including the marketing ownership regression case, and documented actual live outputs and misses.
+- Added cross-note Ask with validated answers, safe note context, and citations filtered against existing notes.
+- Hardened request validation, task patching, literal LIKE searches, Gemini error classification/retries, and structured output configuration.
 - Fixed Pylance's optional response-text warning in `gemini_service.py` and optional due-date sorting warning in `routes.py`.
 
 ## Files Updated
@@ -63,10 +66,13 @@ The existing application provides:
 - `static/index.html` — semantic site header, navigation, responsive page structure, and dialogs.
 - `static/css/styles.css` — visual system, responsive layouts, task rows, form controls, and interaction states.
 - `static/js/app.js` — shared navigation, search, rendering, task interactions, project flows, and refresh behavior.
-- `app/gemini_service.py` — first-person ownership instructions and empty-response handling.
-- `app/routes.py` — type-safe optional due-date ordering.
-- `tests/test_app.py` — regression tests for AI response handling and task behavior.
-- `README.md` — setup, architecture rationale, AI-assisted development, and the recorded ownership failure.
+- `app/gemini_service.py` — extraction and Ask prompts, structured response validation, Gemini error handling, retries, and token limits.
+- `app/routes.py` — Ask endpoint, task/project operations, and API error mapping.
+- `app/schemas.py` — validated note, task, project, and Ask request schemas.
+- `static/index.html`, `static/css/styles.css`, and `static/js/app.js` — responsive UI, Ask view, and 20,000-character note limit.
+- `tests/sample_notes.json` and `tests/test_app.py` — four representative samples and regression coverage.
+- `README.md` — setup, workflows, actual live model results, limitations, and acceptance checks.
+- `LICENSE` — MIT license.
 
 The visual redesign did not replace the FastAPI architecture, API contracts, database models, or persistence schema.
 
@@ -74,12 +80,12 @@ The visual redesign did not replace the FastAPI architecture, API contracts, dat
 
 ### Automated checks
 
-- `.venv\Scripts\python.exe -m pytest -q`: **11 passed, 28 deprecation warnings**.
+- `.venv\Scripts\python.exe -m pytest -q`: **29 passed, 50 deprecation warnings**.
 - `node --check static/js/app.js`: **passed**.
-- Application startup smoke test: `/api/health` returned `ok`; `/` returned HTTP 200 and the TaskPilot AI page.
+- Application startup smoke test: `/api/health` returned `{"status":"ok"}`; `/` returned HTTP 200 and the TaskPilot AI page.
 - Pylance diagnostics for `app/routes.py` and `app/gemini_service.py`: **no reported errors after the fixes**.
 
-The test suite includes mocked note-analysis scenarios; the three repository samples assert expected task titles, owners, and dates. It also covers task persistence and status changes, project operations, input validation, missing resources, dashboard date buckets, first-person ownership instructions, and empty model responses.
+The test suite includes mocked note-analysis scenarios for all four repository samples. It also covers Ask citations and context handling, task/project persistence, null patch fields, literal wildcard searches, input limits, first-person ownership, Gemini structured output, retry/backoff behavior, and error-to-HTTP status mapping.
 
 ### Interactive browser checks
 
@@ -91,11 +97,12 @@ The test suite includes mocked note-analysis scenarios; the three repository sam
 - Created a temporary project, renamed it, opened its detail view, and deleted it. The temporary project was removed after the check.
 - Verified that a project's **Add note** action opens Smart Notes with the project preselected; no note was submitted, and the stored note count remained unchanged.
 - Tested global task search routing and empty-note form validation.
+- Verified Ask using a synthetic note, saw the grounded answer, and clicked its citation to open the saved note in Smart Notes.
 - Browser page-error and console-error collections were empty during the final interaction pass.
 
 ## Known Limitations and Follow-up
 
-1. **Live Gemini request not verified.** A user-reported Marketing Campaign Planning evaluation returned the correct action and 31 December 2026 deadline for “I need to approve the final marketing strategy,” but omitted the owner; the user reported an overall score of 4/5. The prompt was revised and a mocked regression test added, but the live provider has not been rerun to confirm the remediation. Provider/model availability, real response quality, quota handling, and rate-limit mapping should be checked with an authorized API key and a non-sensitive sample note.
+1. **Live model quality is not guaranteed.** One request was made for each of the four samples. The marketing approval owner was returned as `Me` with the expected 31 December deadline, but other misses remain: an off-by-one date, two omitted actions, and one unassigned follow-up extracted as a task. See the README for verbatim outputs. Further provider/model and quota behavior has not been comprehensively tested.
 2. **Microsoft Edge not tested.** The interactive checks were run in the available integrated browser. Repeat the main flows in current Chrome and Edge before release.
 3. **Deprecation warnings remain.** The automated suite reports `datetime.utcnow()` warnings in the application and SQLAlchemy test usage, plus an upstream Starlette/AnyIO warning. Tests still pass.
 4. **No authentication or multi-user isolation.** The application remains intended for local, single-user assessment use.
@@ -104,12 +111,12 @@ The test suite includes mocked note-analysis scenarios; the three repository sam
 
 ## Recommended Manual Release Checks
 
-- Configure a valid Gemini API key in the local `.env` file and process each of the three sample notes without including confidential information.
+- Configure a valid Gemini API key in the local `.env` file and process each of the four sample notes without including confidential information.
 - Verify missing owners and ambiguous/missing dates remain unassigned in actual provider output.
-- Confirm provider quota/rate-limit and malformed-response errors appear clearly to the user.
+- Confirm provider key rejection, quota/rate-limit, timeout, server-error, and malformed-response paths appear clearly to the user.
 - Repeat note submission, task editing/completion/reopening, project management, and responsive navigation in Chrome and Edge.
 - Restart the backend and confirm tasks, notes, and projects remain persisted.
 
 ## Conclusion
 
-The redesign preserves the existing FastAPI, Gemini, and SQLite architecture while making the frontend more suitable for a modern browser-based productivity product. The latest automated suite passed 11 tests, and the documented local startup and interactive browser checks passed for the behaviors listed above. Live Gemini reliability and Microsoft Edge compatibility remain explicit follow-up checks rather than claimed results.
+The changes preserve the existing FastAPI, Gemini, and SQLite architecture while adding cross-note Ask and hardening the existing workflows. The latest automated suite passed 29 tests. The four live sample results, including every observed miss, are recorded in the README. Broader live Gemini reliability and Microsoft Edge compatibility remain explicit follow-up checks rather than claimed results.

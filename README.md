@@ -18,6 +18,7 @@ Instead of making the user manually reread a long transcript and copy each follo
 - [Install and run on macOS or Linux](#install-and-run-on-macos-or-linux)
 - [Configure Gemini](#configure-gemini)
 - [Database and stored data](#database-and-stored-data)
+- [Manual note-processing acceptance checks](#manual-note-processing-acceptance-checks)
 - [Run tests](#run-tests)
 - [API overview](#api-overview)
 - [Troubleshooting](#troubleshooting)
@@ -45,7 +46,7 @@ Use **Smart Notes** to create and process a note. Provide the note date so relat
 
 After processing, the page displays the AI-generated summary, key points, and action items. The task actions allow you to complete or reopen, edit, or delete an extracted task. Deleting the note does not delete its tasks.
 
-If Gemini is unavailable, the request fails with an error message rather than returning a fabricated summary. A note is saved only after processing has returned a valid result.
+Notes can contain up to 20,000 characters. If Gemini is unavailable, the request fails with an error message rather than returning a fabricated summary. A note is saved only after processing has returned a valid result.
 
 ### My Tasks
 
@@ -58,6 +59,10 @@ Projects group related notes and tasks. Create or rename a project, open it to v
 ### Dashboard and Daily Focus
 
 The dashboard gives a compact overview of open, due-today, completed, and overdue tasks, along with priorities, upcoming work, recent notes, and project progress. Daily Focus groups active tasks by overdue, due today, high priority, and upcoming.
+
+### Ask your notes
+
+Use **Ask** to ask a question across saved notes. Gemini receives the note content and summaries as untrusted context, answers only from that context, and returns citations to supporting notes. Click a cited note to reopen it in Smart Notes. Questions and answers are not saved.
 
 ## Technology and Architecture
 
@@ -101,8 +106,9 @@ taskpilot-ai/
 │   ├── index.html         # Browser application structure
 │   └── js/app.js          # Navigation, rendering, and API interactions
 ├── tests/
-│   ├── sample_notes.json  # Three representative note samples
+│   ├── sample_notes.json  # Four representative note samples
 │   └── test_app.py        # Backend tests
+├── LICENSE                # MIT license
 ├── .env.example           # Safe configuration template
 ├── .gitignore             # Excludes local secrets, database, and Python caches
 ├── requirements.txt       # Python dependencies
@@ -122,7 +128,7 @@ taskpilot-ai/
 
 GitHub Copilot, including the Copilot SDK assistant in the development environment, was used as a coding assistant during implementation. It helped explore the starter requirements, draft and revise application code, design test cases, diagnose Pylance type errors, and iterate on the responsive interface and documentation.
 
-AI-generated changes were reviewed against the repository and checked with automated tests, JavaScript syntax validation, API startup checks, and interactive browser checks. The assistant was not treated as an authority: for example, evaluation of the marketing-campaign note exposed an owner-extraction mistake, which led to revised prompt instructions and a regression test. That prompt-level regression test uses a mock response; the live Gemini model still needs to be retested with the same note.
+AI-generated changes were reviewed against the repository and checked with automated tests, JavaScript syntax validation, API startup checks, and interactive browser checks. The assistant was not treated as an authority: for example, evaluation of the marketing-campaign note exposed an owner-extraction mistake, which led to revised prompt instructions and a regression test. One live run later returned the expected `Me` owner and 31 December deadline; the same run missed an unassigned copy-alignment follow-up. See the live results below.
 
 ## Requirements
 
@@ -264,7 +270,7 @@ APP_TIMEZONE=Africa/Johannesburg
 - `DATABASE_URL` — the SQLAlchemy database URL. The default creates `taskpilot.db` in the current project directory when the server starts.
 - `APP_TIMEZONE` — the timezone setting present in configuration. The current UI and Gemini prompt use `Africa/Johannesburg`; backend dashboard date calculations still use the server's local date, so this setting is not yet a complete application-wide timezone control.
 
-The Gemini integration requests JSON output, asks the model not to invent missing owners or deadlines, and validates the response with Pydantic before the result is saved. Provider/model access, quota, and network availability are controlled by Google and the API key. The app does not currently retry rate-limited requests.
+The Gemini integration requests schema-constrained JSON output, asks the model not to invent missing owners or deadlines, and validates the response with Pydantic before the result is saved. Provider/model access, quota, and network availability are controlled by Google and the API key. Rate limits and server errors are retried once after a one-second delay; timeouts are not retried.
 
 ### Documented AI evaluation failure: first-person ownership
 
@@ -278,7 +284,7 @@ The evaluation report recorded a **partial pass**: three of four action items we
 
 **Remediation implemented:** the Gemini prompt now instructs the model to map explicit first-person commitments such as “I need to,” “I will,” “I’ll,” and “I must” to the speaker. If a transcript identifies the speaker, use that name; otherwise use the consistent owner value `Me`. Tentative suggestions, unclear group statements, and unrelated tasks must not inherit that owner. The AI-generated result remains editable so the user can review and correct it.
 
-**Verification boundary:** an automated regression test checks that these ownership rules remain in the prompt and that a valid `Me` owner/date response is accepted. This test uses a mocked Gemini response; the actual Google model has not yet been rerun on the marketing note, so the remediation is not claimed as live-provider verified.
+**Live verification:** on the first live run of the Marketing Campaign Planning sample, Gemini returned the approval task with owner `Me` and due date `2026-12-31`. The named owner Thando and unassigned partner-contacts task also came back as expected, and the SEO discussion was not made into a task. This confirms the reported ownership fix for that one run; it does not establish consistent behavior across future requests. The run also missed the unassigned copy-alignment follow-up, recorded in the acceptance table above. The original owner failure remains documented because it occurred before the prompt change.
 
 ## Database and Stored Data
 
@@ -294,17 +300,25 @@ Tasks remain accessible after their original note is deleted. Deleting a project
 
 ## Manual Note-Processing Acceptance Checks
 
-The three note samples are in [tests/sample_notes.json](./tests/sample_notes.json). To check real Gemini behavior, start TaskPilot, configure a valid Gemini API key, then create each sample in **Smart Notes** using the note date **22 December 2026**. Review the generated summary and tasks against the original text; do not pass a sample just because processing returned successfully.
+The four note samples are in [tests/sample_notes.json](./tests/sample_notes.json). The live run below used one POST per sample through FastAPI with note date **22 December 2026**. Each request returned HTTP 201 on its first attempt; there were no retries. The actual column records the model's summary and extracted task fields as returned. For future checks, start TaskPilot, configure a valid Gemini API key, submit each sample in **Smart Notes**, and compare its output with the expected behavior. Do not treat successful processing alone as a pass.
 
-| Sample | Expected behavior |
-|---|---|
-| **Project meeting** | Create one “Send the launch brief” task for Thandi due **25 December 2026**; the repeated mention must not create a duplicate. Create “Confirm the staging environment” for Marcus due **23 December 2026** (“before Thursday”). Do not create a task for mockups that were already published. |
-| **Study planning** | Create “Reserve a study room” and “Create chapter 4 flashcards”. Leave both owners and due dates unassigned because the note supplies none. Do not turn the tentative practice-questions discussion into a dated commitment. |
-| **Voice transcript** | Keep one “Call the supplier” task despite the repeated instruction, with owner and due date unassigned. Do not invent a date from “sometime soon” or treat the tentative follow-up/report remarks as confirmed assignments. |
+| Sample | Expected behavior | Actual live output (first attempt) |
+|---|---|---|
+| **Project meeting** | One “Send the launch brief” task for Thandi due **25 December 2026**; consolidate the repeated mention. “Confirm the staging environment” belongs to Marcus and is due no later than **23 December 2026** (“before Thursday”). Do not create a task for mockups already published. | **Summary:** “Project Atlas met on Tuesday to discuss upcoming launch preparations, including the launch brief and staging environment.”<br>**Tasks:** `[{"title":"Send the launch brief","description":"Send the launch brief by Friday.","owner":"Thandi","due_date":"2026-12-25","priority":"medium","status":"pending","project_id":3},{"title":"Confirm the staging environment","description":"Marcus needs to confirm the staging environment before Thursday.","owner":"Marcus","due_date":"2026-12-24","priority":"medium","status":"pending","project_id":3}]` |
+| **Study planning** | Create “Reserve a study room” and “Create chapter 4 flashcards”; leave owners and dates unassigned. Do not turn the tentative practice-questions discussion into a committed dated task. | **Summary:** “Notes on statistics exam planning, noting the need for a study room reservation, unassigned chapter 4 flashcards, and tentatively planned practice questions.”<br>**Tasks:** `[]` |
+| **Voice transcript** | Keep one “Call the supplier” task despite the repeated instruction, with owner and date unassigned. Do not treat tentative “we should follow up” as a confirmed action or invent a date from “sometime soon”. | **Summary:** “The note discusses calling the supplier, following up soon, and potential timing for the report before a meeting.”<br>**Tasks:** `[{"title":"Call the supplier","description":"Call the supplier, and call them again if they do not answer.","owner":null,"due_date":null,"priority":"medium","status":"pending","project_id":null},{"title":"Follow up with supplier","description":"Follow up sometime soon regarding the supplier.","owner":null,"due_date":null,"priority":"medium","status":"pending","project_id":null}]` |
+| **Marketing Campaign Planning** | Approval task: owner **Me**, due **31 December 2026**. Keep Thando as graphics owner, Jessica as budget owner with no invented date, and partner contacts unassigned with no date. Exclude SEO discussion as a task. The copy-alignment requirement is also an unassigned follow-up in the note. | **Summary:** “Marketing campaign planning meeting held on 22 December 2026, reviewing the January product launch, campaign channels, approvals, graphics, media budget, and partner contacts.”<br>**Tasks:** `[{"title":"Approve final marketing strategy","description":"Approve the final marketing strategy before the end of this month.","owner":"Me","due_date":"2026-12-31","priority":"medium","status":"pending","project_id":null},{"title":"Deliver final campaign graphics","description":"Deliver the final campaign graphics using the updated brand templates.","owner":"Thando","due_date":"2026-12-24","priority":"medium","status":"pending","project_id":null},{"title":"Confirm media budget","description":"Confirm the media budget after Finance sends the revised figures.","owner":"Jessica","due_date":null,"priority":"medium","status":"pending","project_id":null},{"title":"Prepare partner contacts list","description":"Prepare a list of partner contacts for launch.","owner":null,"due_date":null,"priority":"medium","status":"pending","project_id":null}]` |
+
+### Live-run misses (verbatim output)
+
+- **Project meeting:** the note says “before Thursday”; Gemini returned `"due_date":"2026-12-24"` for Marcus, one day later than the expected **23 December 2026**.
+- **Study planning:** Gemini's actual response contained `"tasks":[]`, missing both unassigned actions despite mentioning them in its summary.
+- **Voice transcript:** Gemini added `"title":"Follow up with supplier"` with `"description":"Follow up sometime soon regarding the supplier."` although the note only says “I guess we should follow up sometime soon.”
+- **Marketing Campaign Planning:** Gemini returned no task for the note's unassigned copy-alignment requirement: “The landing page copy should match the approved strategy, although responsibility for that check was not assigned.”
 
 For each sample, also confirm the saved note and tasks appear in **Smart Notes** and **My Tasks**. Edit or complete a task, then verify the changed state is reflected in the dashboard and Daily Focus. Restart the backend and check that the note and task data remain saved.
 
-These are expected results for manual checks against the live model, not claims that Gemini has produced them. The automated tests below mock Gemini, so they verify the API/persistence behavior and expected scenario handling but cannot guarantee the external model will extract every item correctly.
+The actual results above are from one live request per sample; they are observations, not a guarantee of repeatable model output. The automated tests mock Gemini and therefore do not verify external model behavior.
 
 ### Input and failure checks
 
@@ -326,17 +340,18 @@ On macOS or Linux, after activating the environment:
 python -m pytest -q
 ```
 
-The test suite uses a temporary SQLite database and mocks the Gemini analysis function. It covers:
+The test suite uses a temporary SQLite database and mocks Gemini. It covers:
 
-1. All three repository note samples: expected owners and relative deadlines for the structured meeting, missing owners/deadlines in study planning, and unassigned/duplicate actions in the messy voice transcript.
+1. All four repository note samples, including first-person task ownership and missing owners/dates.
 2. Duplicate action suppression and persistence of the extracted result.
 3. Task completion, reopening, editing, and deletion.
 4. Project creation, rename, duplicate names, and deletion behavior.
-5. Input validation, missing resources, and invalid project references.
+5. Input validation, including oversized notes, missing resources, and invalid project references.
 6. Dashboard counts for overdue, due-today, and upcoming tasks.
 7. Task persistence after deleting the source note or associated project.
-8. Gemini prompt guidance and response parsing for first-person task ownership.
-9. Empty Gemini response handling.
+8. Gemini prompt guidance, response schemas, token limits, malformed responses, retry behavior, and error mapping.
+9. Literal `%` and `_` handling in project matching and task search, plus ignoring nulls for required task fields.
+10. Cross-note Ask validation: blank questions are rejected, deleted/nonexistent citations are filtered out, and note bodies are truncated and delimited as untrusted data.
 
 Passing mocked tests verifies application behavior under the supplied test responses; it does not verify a live Gemini API call or guarantee that the model will interpret every note correctly.
 
@@ -348,6 +363,7 @@ The API is available under `/api`. The main routes are:
 |---|---|---|
 | `GET` | `/api/health` | Check that the backend is responding |
 | `GET` | `/api/dashboard` | Read dashboard totals, focus lists, and recent notes |
+| `POST` | `/api/ask` | Ask a question against saved notes and receive validated note citations |
 | `GET`, `POST` | `/api/notes` | List notes or process and save a new note |
 | `GET`, `DELETE` | `/api/notes/{note_id}` | Read or delete a note |
 | `GET`, `POST` | `/api/projects` | List or create projects |
@@ -394,7 +410,7 @@ Confirm `.env` exists in the project root, contains `GEMINI_API_KEY=...`, and th
 
 ### Gemini request fails
 
-Check the server terminal and your Google API configuration, model access, network connection, and quota. The app returns sanitized errors to the browser. It does not expose the API key and does not currently retry rate limits automatically.
+Check the server terminal and your Google API configuration, model access, network connection, and quota. The app returns sanitized errors to the browser and does not expose the API key. It retries Gemini rate limits and server errors once after a one-second delay; timeouts are not retried.
 
 ### The app opens but data looks different after restarting
 
@@ -404,8 +420,8 @@ The SQLite database path is relative to the directory from which the server star
 
 - The app is designed for local, single-user assessment use. Authentication, user accounts, and multi-user data isolation are not implemented.
 - Gemini output can still be incorrect. Users must review AI-generated content and can edit or delete tasks.
-- Live Gemini response quality, quota behavior, and current model availability must be checked with a valid API key; automated tests mock the AI service.
-- Rate-limit retries and background processing are not implemented.
+- One live run was made for each of the four repository samples; the observed outputs and misses are documented above. Automated tests still mock the AI service, and live quality, quota behavior, and model availability are not comprehensively verified.
+- Gemini 429 and 5xx responses receive one retry after a one-second delay; timeouts and other transient failures do not. Background processing is not implemented.
 - SQLite is suitable for local development and an assessment, not a high-concurrency production deployment.
 - The configured timezone is not yet applied consistently to all backend date calculations.
 - There is no calendar integration, task notification scheduler, or export workflow.
@@ -414,7 +430,7 @@ The SQLite database path is relative to the directory from which the server star
 
 - Add explicit AI confidence and user-confirmed states for extracted task fields.
 - Apply Africa/Johannesburg timezone handling consistently on backend and frontend.
-- Add provider-specific error classification and safe retry/backoff for transient Gemini failures.
+- Consider a bounded retry strategy for Gemini timeouts and other transient network failures.
 - Add authentication and per-user access controls before deploying for multiple users.
 - Add backup/export support and a production database option.
 - Add browser-driven automated tests for the highest-value user workflows.

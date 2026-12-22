@@ -50,7 +50,7 @@ function switchView(view) {
   state.currentView = view;
   document.querySelectorAll(".view").forEach((section) => section.classList.toggle("active", section.id === `${view}View`));
   document.querySelectorAll(".nav-item").forEach((button) => button.classList.toggle("active", button.dataset.view === view));
-  const names = { dashboard: "Dashboard", notes: "Smart Notes", tasks: "My Tasks", projects: "Projects", focus: "Daily Focus" };
+  const names = { dashboard: "Dashboard", notes: "Smart Notes", tasks: "My Tasks", projects: "Projects", focus: "Daily Focus", ask: "Ask" };
   $("#pageTitle").textContent = names[view];
   $("#pageHeading").hidden = view === "dashboard";
   $("#primaryNav").classList.remove("open");
@@ -647,6 +647,42 @@ $("#noteResult").addEventListener("click", async (event) => {
     toast("Note deleted. Its tasks remain available.");
   } catch (error) {
     toast(error.message, true);
+  }
+});
+
+$("#askForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const question = $("#askQuestion").value.trim();
+  if (!question) {
+    $("#askQuestion").setCustomValidity("Enter a question about your saved notes.");
+    $("#askQuestion").reportValidity();
+    return;
+  }
+  $("#askQuestion").setCustomValidity("");
+
+  const button = $("#askButton");
+  button.disabled = true;
+  button.textContent = "Searching your notes…";
+  setLoading($("#askResult"), "Searching your saved notes…");
+  try {
+    const result = await api("/api/ask", {
+      method: "POST",
+      body: JSON.stringify({ question }),
+    });
+    const citations = result.cited_notes || [];
+    $("#askResult").className = "ask-result";
+    $("#askResult").innerHTML = `
+      <p class="ask-answer">${escapeHtml(result.answer)}</p>
+      ${citations.length
+        ? `<section class="ask-citations"><p class="eyebrow">SOURCE NOTES</p><div class="note-list">${citations.map(noteListItem).join("")}</div></section>`
+        : '<p class="section-copy">No supporting note was cited.</p>'}`;
+  } catch (error) {
+    $("#askResult").className = "empty-state";
+    $("#askResult").textContent = "We couldn’t answer that question. Please try again.";
+    toast(error.message, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Ask your notes";
   }
 });
 
