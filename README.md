@@ -11,11 +11,11 @@ Instead of making the user manually reread a long transcript and copy each follo
 - [What the application does](#what-the-application-does)
 - [Main workflows](#main-workflows)
 - [Technology and architecture](#technology-and-architecture)
-- [Implementation decisions](#implementation-decisions)
-- [How AI was used during development](#how-ai-was-used-during-development)
 - [Requirements](#requirements)
 - [Install and run on Windows](#install-and-run-on-windows)
 - [Install and run on macOS or Linux](#install-and-run-on-macos-or-linux)
+- [Implementation decisions](#implementation-decisions)
+- [How AI was used during development](#how-ai-was-used-during-development)
 - [Configure Gemini](#configure-gemini)
 - [Database and stored data](#database-and-stored-data)
 - [Manual note-processing acceptance checks](#manual-note-processing-acceptance-checks)
@@ -115,21 +115,6 @@ taskpilot-ai/
 └── README.md
 ```
 
-## Implementation Decisions
-
-- **FastAPI and Python** keep the service small and readable while providing request validation, JSON endpoints, and interactive API documentation without a separate backend framework.
-- **Gemini and the official Google Gen AI SDK** were selected to satisfy the project brief's requirement for a real external AI model. The configured model identifier is `gemini-3.5-flash-lite`, as specified for this project; this choice was not based on a benchmark, and live availability and pricing have not been independently verified.
-- **Pydantic validation** provides a clear boundary between untrusted model output and persisted application data. Invalid or empty model responses fail instead of being treated as successful results.
-- **SQLite and SQLAlchemy** provide relational persistence without requiring a hosted database, which suits a local assessment. Separate Project, Note, and Task records let tasks remain manageable when their source note is removed.
-- **Vanilla JavaScript, HTML, and CSS** avoid a frontend build pipeline and extra runtime dependencies. The interface remains a browser app and uses the existing FastAPI API.
-- **Editable AI suggestions** recognize that model output can be wrong. Users can review and correct extracted tasks instead of treating the model's choices as final.
-
-## How AI Was Used During Development
-
-GitHub Copilot, including the Copilot SDK assistant in the development environment, was used as a coding assistant during implementation. It helped explore the starter requirements, draft and revise application code, design test cases, diagnose Pylance type errors, and iterate on the responsive interface and documentation.
-
-AI-generated changes were reviewed against the repository and checked with automated tests, JavaScript syntax validation, API startup checks, and interactive browser checks. The assistant was not treated as an authority: for example, evaluation of the marketing-campaign note exposed an owner-extraction mistake, which led to revised prompt instructions and a regression test. One live run later returned the expected `Me` owner and 31 December deadline; the same run missed an unassigned copy-alignment follow-up. See the live results below.
-
 ## Requirements
 
 - Python **3.10 or newer**. Python 3.12 is the version used for the current local checks.
@@ -141,20 +126,22 @@ AI-generated changes were reviewed against the repository and checked with autom
 
 Run these commands from the project root (the directory containing `requirements.txt`).
 
-### 1. Confirm Python and open the project directory
+### 1. Get the code
+
+```powershell
+git clone https://github.com/itsswayize/taskpilot-ai
+Set-Location taskpilot-ai
+```
+
+If you do not have Git, use **Code → Download ZIP** on GitHub, extract it, and open a terminal in that folder instead.
+
+### 2. Confirm Python
 
 ```powershell
 python --version
-Set-Location C:\path\to\taskpilot-ai
 ```
 
-Replace `C:\path\to\taskpilot-ai` with the directory where you saved this project. For example, if it is in Downloads:
-
-```powershell
-Set-Location "$HOME\Downloads\taskpilot-ai"
-```
-
-### 2. Create a virtual environment
+### 3. Create a virtual environment
 
 ```powershell
 python -m venv .venv
@@ -162,7 +149,7 @@ python -m venv .venv
 
 A virtual environment keeps this project's Python packages separate from other Python applications.
 
-### 3. Install dependencies
+### 4. Install dependencies
 
 You can install through the virtual-environment interpreter without activating it:
 
@@ -185,7 +172,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
-### 4. Create and configure `.env`
+### 5. Create and configure `.env`
 
 Create the local environment file only if you do not already have one. This avoids overwriting an existing API key:
 
@@ -196,9 +183,9 @@ if (-not (Test-Path .env)) {
 notepad .env
 ```
 
-Replace `your_gemini_api_key_here` with your own Gemini API key. Do not paste the key into frontend files, commit it, or send it in a bug report.
+Replace `your_gemini_api_key_here` with your own Gemini API key. If you do not have a key, create a free one at <https://aistudio.google.com/apikey>. The free tier is enough for the samples. Do not paste the key into frontend files, commit it, or send it in a bug report.
 
-### 5. Start the server
+### 6. Start the server
 
 From the project root:
 
@@ -214,9 +201,9 @@ python -m uvicorn app.main:app --reload
 
 Keep the terminal open while using the app. Stop the development server with **Ctrl+C**.
 
-### 6. Open the application
+### 7. Open the application
 
-Open the following address in Chrome, Edge, or another modern browser:
+Open the following address in Chrome or another current browser:
 
 - App: <http://127.0.0.1:8000>
 - API health check: <http://127.0.0.1:8000/api/health>
@@ -228,17 +215,42 @@ The API health endpoint should return:
 {"status":"ok"}
 ```
 
+### 8. Confirm the key works
+
+Open Smart Notes, paste the first sample from [tests/sample_notes.json](./tests/sample_notes.json), set the note date to today, and click **Process with Gemini**. A summary and task list means the install is complete. A 502 means the key or model is wrong; see [Troubleshooting](#troubleshooting).
+
 ## Install and Run on macOS or Linux
 
-From the project root:
+### 1. Get the code
+
+```bash
+git clone https://github.com/itsswayize/taskpilot-ai
+cd taskpilot-ai
+```
+
+If you do not have Git, use **Code → Download ZIP** on GitHub, extract it, and open a terminal in that folder instead.
+
+### 2. Confirm Python
 
 ```bash
 python3 --version
+```
+
+### 3. Create a virtual environment
+
+```bash
 python3 -m venv .venv
+```
+
+### 4. Install dependencies
+
+```bash
 source .venv/bin/activate
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
+
+### 5. Create and configure `.env`
 
 Create `.env` only if it does not already exist, then edit it with a text editor:
 
@@ -246,13 +258,38 @@ Create `.env` only if it does not already exist, then edit it with a text editor
 test -f .env || cp .env.example .env
 ```
 
-Add your Gemini API key to `.env`, then start the server:
+Add your Gemini API key to `.env`. If you do not have a key, create a free one at <https://aistudio.google.com/apikey>. The free tier is enough for the samples.
+
+### 6. Start the server
+
+From the project root:
 
 ```bash
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Open <http://127.0.0.1:8000>. Stop the server with **Ctrl+C**.
+### 7. Open the application
+
+Open <http://127.0.0.1:8000> in Chrome or another current browser. Stop the server with **Ctrl+C**.
+
+### 8. Confirm the key works
+
+Open Smart Notes, paste the first sample from [tests/sample_notes.json](./tests/sample_notes.json), set the note date to today, and click **Process with Gemini**. A summary and task list means the install is complete. A 502 means the key or model is wrong; see [Troubleshooting](#troubleshooting).
+
+## Implementation Decisions
+
+- **FastAPI and Python** keep the service small and readable while providing request validation, JSON endpoints, and interactive API documentation without a separate backend framework.
+- **Gemini and the official Google Gen AI SDK** were selected to satisfy the project brief's requirement for a real external AI model. The configured model identifier is `gemini-3.5-flash-lite`, as specified for this project; this choice was not based on a benchmark, and live availability and pricing have not been independently verified.
+- **Pydantic validation** provides a clear boundary between untrusted model output and persisted application data. Invalid or empty model responses fail instead of being treated as successful results.
+- **SQLite and SQLAlchemy** provide relational persistence without requiring a hosted database, which suits a local assessment. Separate Project, Note, and Task records let tasks remain manageable when their source note is removed.
+- **Vanilla JavaScript, HTML, and CSS** avoid a frontend build pipeline and extra runtime dependencies. The interface remains a browser app and uses the existing FastAPI API.
+- **Editable AI suggestions** recognize that model output can be wrong. Users can review and correct extracted tasks instead of treating the model's choices as final.
+
+## How AI Was Used During Development
+
+GitHub Copilot, including the Copilot SDK assistant in the development environment, was used as a coding assistant during implementation. It helped explore the starter requirements, draft and revise application code, design test cases, diagnose Pylance type errors, and iterate on the responsive interface and documentation.
+
+AI-generated changes were reviewed against the repository and checked with automated tests, JavaScript syntax validation, API startup checks, and interactive browser checks. The assistant was not treated as an authority: for example, evaluation of the marketing-campaign note exposed an owner-extraction mistake, which led to revised prompt instructions and a regression test. One live run later returned the expected `Me` owner and 31 December deadline; the same run missed an unassigned copy-alignment follow-up. See the live results below.
 
 ## Configure Gemini
 
@@ -284,7 +321,7 @@ The evaluation report recorded a **partial pass**: three of four action items we
 
 **Remediation implemented:** the Gemini prompt now instructs the model to map explicit first-person commitments such as “I need to,” “I will,” “I’ll,” and “I must” to the speaker. If a transcript identifies the speaker, use that name; otherwise use the consistent owner value `Me`. Tentative suggestions, unclear group statements, and unrelated tasks must not inherit that owner. The AI-generated result remains editable so the user can review and correct it.
 
-**Live verification:** on the first live run of the Marketing Campaign Planning sample, Gemini returned the approval task with owner `Me` and due date `2026-12-31`. The named owner Thando and unassigned partner-contacts task also came back as expected, and the SEO discussion was not made into a task. This confirms the reported ownership fix for that one run; it does not establish consistent behavior across future requests. The run also missed the unassigned copy-alignment follow-up, recorded in the acceptance table above. The original owner failure remains documented because it occurred before the prompt change.
+**Live verification:** on the first live run of the Marketing Campaign Planning sample, Gemini returned the approval task with owner `Me` and due date `2026-12-31`. The named owner Thando and unassigned partner-contacts task also came back as expected, and the SEO discussion was not made into a task. This confirms the reported ownership fix for that one run; it does not establish consistent behavior across future requests. The run also missed the unassigned copy-alignment follow-up, recorded in the acceptance table below. The original owner failure remains documented because it occurred before the prompt change.
 
 ## Database and Stored Data
 
@@ -412,6 +449,8 @@ Confirm `.env` exists in the project root, contains `GEMINI_API_KEY=...`, and th
 
 Check the server terminal and your Google API configuration, model access, network connection, and quota. The app returns sanitized errors to the browser and does not expose the API key. It retries Gemini rate limits and server errors once after a one-second delay; timeouts are not retried.
 
+If the error mentions the model not being found, set `GEMINI_MODEL` in `.env` to a currently available Gemini flash model and restart.
+
 ### The app opens but data looks different after restarting
 
 The SQLite database path is relative to the directory from which the server starts. Start Uvicorn from the project root and check that `DATABASE_URL` has not been changed. The default file is `taskpilot.db`.
@@ -421,6 +460,7 @@ The SQLite database path is relative to the directory from which the server star
 - The app is designed for local, single-user assessment use. Authentication, user accounts, and multi-user data isolation are not implemented.
 - Gemini output can still be incorrect. Users must review AI-generated content and can edit or delete tasks.
 - One live run was made for each of the four repository samples; the observed outputs and misses are documented above. Automated tests still mock the AI service, and live quality, quota behavior, and model availability are not comprehensively verified.
+- Microsoft Edge is untested.
 - Gemini 429 and 5xx responses receive one retry after a one-second delay; timeouts and other transient failures do not. Background processing is not implemented.
 - SQLite is suitable for local development and an assessment, not a high-concurrency production deployment.
 - The configured timezone is not yet applied consistently to all backend date calculations.
