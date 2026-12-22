@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TaskPilot AI</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="site-header">
+      <a class="brand" href="#" data-view="dashboard" aria-label="TaskPilot AI home">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>TaskPilot <strong>AI</strong></span>
+      </a>
+      <button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-expanded="false" aria-controls="primaryNav">
+        <span class="sr-only">Toggle navigation</span><span class="menu-icon" aria-hidden="true"></span>
+      </button>
+      <nav class="nav-list" id="primaryNav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="dashboard" type="button">Dashboard</button>
+        <button class="nav-item" data-view="notes" type="button">Smart Notes</button>
+        <button class="nav-item" data-view="tasks" type="button">My Tasks</button>
+        <button class="nav-item" data-view="projects" type="button">Projects</button>
+        <button class="nav-item" data-view="focus" type="button">Daily Focus</button>
+      </nav>
+      <div class="header-actions">
+        <label class="global-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="globalSearch" type="search" placeholder="Search tasks" aria-label="Search tasks">
+          <kbd>/</kbd>
+        </label>
+        <button class="profile-button" id="profileButton" type="button" aria-expanded="false" aria-controls="profileMenu">
+          <span class="profile-avatar" aria-hidden="true">A</span><span class="profile-label">My workspace</span><span aria-hidden="true">⌄</span>
+        </button>
+        <div class="profile-menu" id="profileMenu" hidden>
+          <strong>Personal workspace</strong>
+          <span>Your notes and tasks are stored locally.</span>
+        </div>
+        <button class="primary-button header-new-note" id="quickAdd" type="button">New note <span aria-hidden="true">+</span></button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div class="page-heading" id="pageHeading" hidden>
+        <div>
+          <p class="eyebrow" id="todayLabel"></p>
+          <h1 id="pageTitle">Dashboard</h1>
+        </div>
+      </div>
+
+      <section class="view active" id="dashboardView" aria-labelledby="pageTitle">
+        <div class="welcome-row">
+          <div>
+            <p class="eyebrow">YOUR WORKSPACE</p>
+            <h2 id="welcomeTitle">Good day</h2>
+            <p id="welcomeCopy" class="welcome-copy">A clear view of what needs your attention.</p>
+          </div>
+          <button class="primary-button" data-view="notes" type="button">Create a note <span aria-hidden="true">+</span></button>
+        </div>
+        <div class="stats-strip" id="statsGrid" aria-label="Productivity overview"></div>
+        <div class="dashboard-grid">
+          <section class="content-section">
+            <div class="section-heading"><div><p class="eyebrow">START HERE</p><h2>Today's priorities</h2></div><button class="text-button" data-view="focus" type="button">View daily focus <span aria-hidden="true">→</span></button></div>
+            <div id="focusPreview" class="task-list"></div>
+          </section>
+          <section class="content-section upcoming-section">
+            <div class="section-heading"><div><p class="eyebrow">PLAN AHEAD</p><h2>Coming up</h2></div></div>
+            <div id="upcomingPreview"></div>
+          </section>
+        </div>
+        <div class="dashboard-grid lower-grid">
+          <section class="content-section">
+            <div class="section-heading"><div><p class="eyebrow">CAPTURED THOUGHTS</p><h2>Recent notes</h2></div><button class="text-button" data-view="notes" type="button">Create note <span aria-hidden="true">→</span></button></div>
+            <div id="recentNotes" class="note-list"></div>
+          </section>
+          <section class="content-section">
+            <div class="section-heading"><div><p class="eyebrow">PROJECT SPACE</p><h2>Your projects</h2></div><button class="text-button" data-view="projects" type="button">All projects <span aria-hidden="true">→</span></button></div>
+            <div id="dashboardProjects" class="dashboard-projects"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="notesView">
+        <div class="notes-layout">
+          <article class="note-form-panel">
+            <div class="section-heading"><div><p class="eyebrow">SMART NOTES</p><h2>Turn notes into next steps</h2><p class="section-copy">Add the context. TaskPilot will organize the details for you to review.</p></div></div>
+            <form id="noteForm">
+              <label>Title<input id="noteTitle" required maxlength="200" placeholder="e.g. Monday project meeting"></label>
+              <div class="form-row">
+                <label>Note date<input id="noteDate" type="date" required></label>
+                <label>Project<select id="noteProject"><option value="">No project</option></select></label>
+              </div>
+              <label>Unstructured notes<textarea id="noteContent" required rows="15" placeholder="Paste meeting notes, a voice transcript or study notes..."></textarea><span class="field-hint">AI suggestions are a starting point. Review extracted tasks before relying on them.</span></label>
+              <button class="primary-button wide" id="processButton" type="submit"><span class="button-label">Process with Gemini</span><span class="button-spinner" aria-hidden="true"></span></button>
+            </form>
+          </article>
+          <article class="results-panel">
+            <div class="section-heading"><div><p class="eyebrow">AI REVIEW</p><h2 id="resultTitle">Your processed note</h2></div></div>
+            <div id="noteResult" class="empty-state">Submit notes to generate a summary and extract action items.</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="tasksView">
+        <div class="tasks-toolbar">
+          <div class="task-page-intro"><p class="eyebrow">WORK MANAGER</p><p>Keep the next step clear. Update tasks as plans change.</p></div>
+          <div class="toolbar">
+          <input id="taskSearch" class="search-input" type="search" placeholder="Search tasks...">
+          <select id="statusFilter"><option value="">All statuses</option><option value="pending">Pending</option><option value="completed">Completed</option></select>
+          <select id="priorityFilter"><option value="">All priorities</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>
+          <select id="projectFilter"><option value="">All projects</option></select>
+          </div>
+        </div>
+        <div id="taskList" class="task-list"></div>
+      </section>
+
+      <section class="view" id="projectsView">
+        <div class="projects-intro">
+          <div><p class="eyebrow">ORGANIZE YOUR WORK</p><p>Bring related notes and tasks together in one place.</p></div>
+          <button class="primary-button" id="newProject" type="button">New project <span aria-hidden="true">+</span></button>
+        </div>
+        <div id="projectGrid" class="project-grid"></div>
+      </section>
+
+      <section class="view" id="focusView">
+        <div id="focusSections" class="focus-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="taskDialog">
+    <form id="taskEditForm" method="dialog">
+      <div class="dialog-header"><div><p class="eyebrow">TASK DETAILS</p><h2>Edit task</h2></div><button class="icon-button" value="cancel" type="submit" aria-label="Close">×</button></div>
+      <input type="hidden" id="editTaskId">
+      <label>Title<input id="editTitle" required maxlength="300"></label>
+      <label>Description<textarea id="editDescription" rows="4"></textarea></label>
+      <div class="form-row">
+        <label>Owner<input id="editOwner"></label>
+        <label>Due date<input id="editDueDate" type="date"></label>
+      </div>
+      <div class="form-row">
+        <label>Priority<select id="editPriority"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+        <label>Status<select id="editStatus"><option value="pending">Pending</option><option value="completed">Completed</option></select></label>
+      </div>
+      <label>Project<select id="editProject"><option value="">No project</option></select></label>
+      <div class="dialog-actions"><button class="danger-button" id="deleteTask" type="button">Delete</button><button class="primary-button" id="saveTask" value="save" type="submit">Save changes</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="projectDialog">
+    <form id="projectForm" method="dialog">
+      <div class="dialog-header"><div><p class="eyebrow">PROJECT</p><h2 id="projectDialogTitle">Create project</h2></div><button class="icon-button" value="cancel" type="submit" aria-label="Close">×</button></div>
+      <input type="hidden" id="editProjectId">
+      <label>Name<input id="projectName" required maxlength="200"></label>
+      <div class="dialog-actions"><button class="primary-button" value="save" type="submit">Save project</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="projectDetailDialog">
+    <div class="dialog-header">
+      <div><p class="eyebrow">PROJECT DETAILS</p><h2 id="projectDetailTitle"></h2></div>
+      <button class="icon-button" id="closeProjectDetail" type="button" aria-label="Close">×</button>
+    </div>
+    <div id="projectDetailContent"></div>
+  </dialog>
+
+  <div id="toastContainer" class="toast-container"></div>
+  <script src="/js/app.js"></script>
+</body>
+</html>
